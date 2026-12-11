@@ -23,49 +23,6 @@ let refreshing = false;
 let sortColumn = null;
 let sortDirection = "asc";
 
-// Parser CSV com suporte a aspas escapadas, separadores e quebras de linha em células.
-function parseCSV(text) {
-  const result = [];
-  let row = [],
-    field = "",
-    quoted = false;
-  text = text.replace(/^\uFEFF/, "");
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i];
-    if (quoted) {
-      if (char === '"' && text[i + 1] === '"') {
-        field += '"';
-        i++;
-      } else if (char === '"') quoted = false;
-      else field += char;
-    } else if (char === '"') quoted = true;
-    else if (char === ",") {
-      row.push(field);
-      field = "";
-    } else if (char === "\n" || char === "\r") {
-      if (char === "\r" && text[i + 1] === "\n") i++;
-      row.push(field);
-      field = "";
-      if (row.some((v) => v.trim() !== "")) result.push(row);
-      row = [];
-    } else field += char;
-  }
-  if (quoted) throw new Error("Arquivo CSV incompleto (aspas sem fechamento).");
-  row.push(field);
-  if (row.some((v) => v.trim() !== "")) result.push(row);
-  return result;
-}
-
-function boolValue(value) {
-  return /^(true|verdadeiro|sim|1)$/i.test(String(value ?? "").trim());
-}
-function norm(value) {
-  return String(value ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-}
 function escapeHTML(value) {
   return String(value ?? "").replace(
     /[&<>"']/g,
@@ -74,20 +31,6 @@ function escapeHTML(value) {
         c
       ],
   );
-}
-function parseProcess(row) {
-  const get = (i) => String(row[i] ?? "").trim();
-  const steps = [13, 14, 15, 16, 17].map((i) => boolValue(get(i)));
-  return {
-    year: get(0),
-    object: get(1),
-    unit: get(2),
-    quantity: get(3),
-    edocs: get(7),
-    steps,
-    done: steps.filter(Boolean).length,
-    situation: get(18),
-  };
 }
 
 function applyData(data) {
@@ -116,24 +59,13 @@ function applyData(data) {
     ),
     "Todas as situações",
   );
+  populateSelect("typeFilter", ProcessData.PROCESS_TYPES, "Todos os tipos");
   $("footerInfo").textContent =
     `Fonte: Google Sheets (CSV publicado) • ${data.length} registros • Consulta somente leitura`;
   setStatus(
     `Sincronizado às ${new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(new Date())}`,
   );
   render();
-}
-function situationKind(status) {
-  const s = norm(status);
-  if (!s) return "undefined";
-  if (
-    s.includes("nao executado") ||
-    s.includes("encerrado") ||
-    s.includes("cancelado")
-  )
-    return "closed";
-  if (s.includes("concluido") || s.includes("finalizado")) return "success";
-  return "other";
 }
 function setStatus(message) {
   $("syncStatus").textContent = message;
@@ -146,19 +78,12 @@ function populateSelect(id, values, allLabel) {
   element.value = values.includes(previous) ? previous : "all";
 }
 function getFiltered() {
-  const year = $("yearFilter").value,
-    search = norm($("searchInput").value),
-    status = $("statusFilter").value,
-    progress = $("progressFilter").value;
-  return allProcesses.filter((p) => {
-    if (year !== "all" && p.year !== year) return false;
-    if (status !== "all" && p.situation !== status) return false;
-    if (search && !norm(`${p.object} ${p.edocs} ${p.unit}`).includes(search))
-      return false;
-    if (progress === "complete" && p.done !== 5) return false;
-    if (progress === "partial" && (p.done === 0 || p.done === 5)) return false;
-    if (progress === "none" && p.done !== 0) return false;
-    return true;
+  return ProcessData.filterProcesses(allProcesses, {
+    year: $("yearFilter").value,
+    status: $("statusFilter").value,
+    processType: $("typeFilter").value,
+    search: $("searchInput").value,
+    progress: $("progressFilter").value,
   });
 }
 function renderEdocs(processNumber) {
@@ -238,10 +163,10 @@ function render() {
                 `<span class="doc ${done ? "done" : "pending"}" title="${escapeHTML(STEP_NAMES[i])}: ${done ? "Concluída" : "Pendente"}" aria-label="${escapeHTML(STEP_NAMES[i])}: ${done ? "Concluída" : "Pendente"}">${done ? "✓" : "·"} ${STEP_SHORT[i]}</span>`,
             )
             .join("");
-          return `<tr><td><span class="year-pill">${escapeHTML(p.year || "—")}</span></td><td><div class="object">${escapeHTML(p.object)}</div><div class="unit">${escapeHTML(p.unit || "Unidade não informada")}</div></td><td>${escapeHTML(p.quantity || "—")}</td><td>${renderEdocs(p.edocs)}</td><td><div class="docs" role="group" aria-label="Etapas documentais">${docs}</div></td><td class="progress-cell"><div class="progress-label"><span>${p.done}/5 etapas</span><strong>${p.done * 20}%</strong></div><div class="progress-track"><div class="progress-bar" style="width:${p.done * 20}%"></div></div></td><td><span class="status ${situationKind(p.situation)}">${escapeHTML(p.situation || "Não informada")}</span></td></tr>`;
+          return `<tr><td><span class="year-pill">${escapeHTML(p.year || "—")}</span></td><td><div class="object">${escapeHTML(p.object)}</div><div class="unit">${escapeHTML(p.unit || "Unidade não informada")}</div></td><td>${escapeHTML(p.quantity || "—")}</td><td>${renderEdocs(p.edocs)}</td><td><span class="type-pill">${escapeHTML(p.processType || "—")}</span></td><td><div class="docs" role="group" aria-label="Etapas documentais">${docs}</div></td><td class="progress-cell"><div class="progress-label"><span>${p.done}/5 etapas</span><strong>${p.done * 20}%</strong></div><div class="progress-track"><div class="progress-bar" style="width:${p.done * 20}%"></div></div></td><td><span class="status ${ProcessData.classifySituation(p.situation)}">${escapeHTML(p.situation || "Não informada")}</span></td></tr>`;
         })
         .join("")
-    : `<tr><td colspan="7" class="empty">${loaded ? "Nenhum processo corresponde aos filtros selecionados." : "Aguardando dados da planilha..."}</td></tr>`;
+    : `<tr><td colspan="8" class="empty">${loaded ? "Nenhum processo corresponde aos filtros selecionados." : "Aguardando dados da planilha..."}</td></tr>`;
   $("pageInfo").textContent = `${currentPage} de ${pages}`;
   $("prevBtn").disabled = currentPage <= 1;
   $("nextBtn").disabled = currentPage >= pages;
@@ -257,20 +182,16 @@ async function loadData() {
       cache: "no-store",
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const rows = parseCSV(await response.text());
-    if (
-      norm(rows?.[0]?.[0]) !== "ano" ||
-      norm(rows?.[0]?.[1]) !== "objeto" ||
-      norm(rows?.[0]?.[18]) !== "situacao"
-    ) {
-      throw new Error("Resposta CSV inválida");
-    }
+    const rows = ProcessData.parseCSV(await response.text());
+    const headerMap = ProcessData.createHeaderMap(rows?.[0] ?? []);
     const data = rows
       .slice(1)
       .filter(
-        (row) => String(row[0] ?? "").trim() || String(row[1] ?? "").trim(),
+        (row) =>
+          String(row[headerMap.ano] ?? "").trim() ||
+          String(row[headerMap.objeto] ?? "").trim(),
       )
-      .map(parseProcess);
+      .map((row) => ProcessData.parseProcess(row, headerMap));
     applyData(data);
   } catch (error) {
     setStatus(
@@ -284,7 +205,7 @@ async function loadData() {
       : "Não foi possível consultar o CSV publicado. Tente novamente em Atualizar dados.";
     if (!loaded) {
       $("processRows").innerHTML =
-        '<tr><td colspan="7" class="empty">Não foi possível carregar os processos.</td></tr>';
+        '<tr><td colspan="8" class="empty">Não foi possível carregar os processos.</td></tr>';
       $("resultCount").textContent = "Dados indisponíveis";
     }
   } finally {
@@ -302,7 +223,7 @@ for (const column of ["object", "progress"]) {
   });
 }
 updateSortHeaders();
-["yearFilter", "statusFilter", "progressFilter"].forEach((id) =>
+["yearFilter", "statusFilter", "typeFilter", "progressFilter"].forEach((id) =>
   $(id).addEventListener("change", () => {
     currentPage = 1;
     render();
@@ -315,6 +236,7 @@ $("searchInput").addEventListener("input", () => {
 $("clearBtn").addEventListener("click", () => {
   $("yearFilter").value = CURRENT_YEAR;
   $("statusFilter").value = "all";
+  $("typeFilter").value = "all";
   $("progressFilter").value = "all";
   $("searchInput").value = "";
   currentPage = 1;

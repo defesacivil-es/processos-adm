@@ -64,12 +64,17 @@
           ><input
             id="searchInput"
             type="search"
-            placeholder="Objeto ou processo E-Docs..."
+            placeholder="Objeto, processo E-Docs ou tipo..."
             autocomplete="off" /></label
         ><label class="field"
           ><span>Situação</span
           ><select id="statusFilter">
             <option value="all">Todas as situações</option>
+          </select></label
+        ><label class="field"
+          ><span>Tipo de processo</span
+          ><select id="typeFilter">
+            <option value="all">Todos os tipos</option>
           </select></label
         ><label class="field"
           ><span>Documentação</span
@@ -99,7 +104,7 @@
           ><small>De 1 a 4 etapas marcadas</small>
         </article>
         <article class="metric">
-          <span>Etapas concluídas</span><strong id="averageProgress">—</strong
+          <span>Progresso médio</span><strong id="averageProgress">—</strong
           ><small>Média dos processos filtrados</small>
         </article>
       </section>
@@ -119,28 +124,29 @@
           <table>
             <thead>
               <tr>
-                <th>Ano</th>
+                <th scope="col">Ano</th>
                 <th id="objectSortHeader" scope="col" aria-sort="none">
                   <button id="objectSortBtn" class="sort-btn" type="button">
                     Objeto / unidade
                     <span id="objectSortIcon" aria-hidden="true">↕</span>
                   </button>
                 </th>
-                <th>Qtd.</th>
-                <th>Processo E-Docs</th>
-                <th>Etapas documentais</th>
+                <th scope="col">Qtd.</th>
+                <th scope="col">Processo E-Docs</th>
+                <th scope="col">Tipo de Processo</th>
+                <th scope="col">Etapas documentais</th>
                 <th id="progressSortHeader" scope="col" aria-sort="none">
                   <button id="progressSortBtn" class="sort-btn" type="button">
                     Progresso
                     <span id="progressSortIcon" aria-hidden="true">↕</span>
                   </button>
                 </th>
-                <th>Situação</th>
+                <th scope="col">Situação</th>
               </tr>
             </thead>
             <tbody id="processRows">
               <tr>
-                <td colspan="7" class="empty">Carregando processos...</td>
+                <td colspan="8" class="empty">Carregando processos...</td>
               </tr>
             </tbody>
           </table>
@@ -155,11 +161,13 @@
         </div>
       </section>
       <p class="footnote">
-        Painel de consulta. As etapas documentais refletem os checkboxes da
-        planilha e não determinam, isoladamente, a situação administrativa de
-        cada processo. Dados publicados podem ser acessados por terceiros.
+        Painel de consulta. Ao definir a situação como CONCLUIDO, a planilha
+        marca automaticamente as cinco etapas documentais. As etapas também
+        ajudam a acompanhar o andamento dos demais processos. Dados publicados
+        podem ser acessados por terceiros.
       </p>
     </main>
+    <script src="process-data.js" defer></script>
     <script src="script.js" defer></script>
   </body>
 </html>
